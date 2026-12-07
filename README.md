@@ -2,6 +2,8 @@
 
 One button that gives [OpenCode](https://opencode.ai) a pool of free AI models.
 
+![Freeway after a sync: three guide signs for OpenCode, OmniRoute and FreeLLMAPI above the six setup steps](docs/screenshot.webp)
+
 ```
 OpenCode ──► OmniRoute :20128 ──► FreeLLMAPI :20140 ──► free providers
              combos + fallback    free-tier pool,       Kilo, OVH, AI Horde (no signup)
