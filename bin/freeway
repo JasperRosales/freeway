@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Freeway launcher: `freeway gui` opens the window, anything else runs the CLI
+# (up, status, providers, add-key, remove-key, stop) with a Node new enough
+# for OmniRoute (22.22+ or 24+).
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+if [ "${1:-}" = "gui" ]; then
+  exec "$DIR/node_modules/electron/dist/electron" "$DIR"
+fi
+
+NODE=""
+for n in $(ls -d "$HOME"/.nvm/versions/node/v*/bin/node 2>/dev/null | sort -V -r) "$(command -v node || true)"; do
+  [ -x "$n" ] || continue
+  v=$("$n" -p 'process.versions.node' 2>/dev/null) || continue
+  major=${v%%.*}; rest=${v#*.}; minor=${rest%%.*}
+  if [ "$major" -ge 24 ] || { [ "$major" -eq 22 ] && [ "$minor" -ge 22 ]; }; then NODE=$n; break; fi
+done
+if [ -z "$NODE" ]; then
+  echo "freeway needs Node.js 22.22+ or 24+ (try: nvm install 24)" >&2
+  exit 1
+fi
+exec "$NODE" "$DIR/src/cli.js" "$@"

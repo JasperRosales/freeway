@@ -1,0 +1,24 @@
+{
+  "name": "freeway",
+  "version": "0.1.0",
+  "description": "One-click free AI for OpenCode: FreeLLMAPI pools the free tiers, OmniRoute routes them, OpenCode uses them.",
+  "main": "src/main.js",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "freeway": "bin/freeway"
+  },
+  "scripts": {
+    "start": "electron .",
+    "up": "node src/cli.js up",
+    "status": "node src/cli.js status",
+    "check": "node --check src/*.js src/core/*.js src/ui/*.js",
+    "install-desktop": "bash scripts/install-desktop.sh"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- A freeway guide sign: green panel, white border, a lane splitting off. -->
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="#00664f"/>
+  <rect x="48" y="48" width="416" height="416" rx="66" fill="none" stroke="#f4f6f1" stroke-width="22"/>
+  <path d="M206 404 V250 C206 200 230 172 286 150 L330 132"
+        fill="none" stroke="#f4f6f1" stroke-width="44" stroke-linecap="butt" stroke-linejoin="round"/>
+  <path d="M206 404 V140" fill="none" stroke="#f4f6f1" stroke-width="44"/>
+  <polygon points="206,86 268,164 144,164" fill="#f4f6f1"/>
+  <polygon points="372,106 316,190 282,106" fill="#f4f6f1" transform="rotate(22 330 140)"/>
+  <rect x="300" y="330" width="120" height="56" rx="10" fill="#f2c230"/>
+  <text x="360" y="370" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="36" fill="#1f2214">free</text>
+</svg>
