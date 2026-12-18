@@ -159,10 +159,11 @@ npm run build:win   # target/release/bundle/nsis/Freeway_<version>_x64-setup.exe
 A `.deb` runs on systems at least as new as the one that built it, so release builds come from
 Ubuntu 22.04.
 
-Pushing a tag like `v0.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml).
-It builds both installers on GitHub's runners (the `.deb` in an Ubuntu 22.04 container), tests
-them, and publishes them with a `SHA256SUMS.txt` to a GitHub release. Pull requests run the same
-builds and tests without publishing. Bump `version` in `Cargo.toml` and `package.json` first.
+Every push and pull request runs [`.github/workflows/release.yml`](.github/workflows/release.yml):
+it builds both installers on GitHub's runners (the `.deb` in an Ubuntu 22.04 container) and tests
+them. To release, bump `version` in `Cargo.toml` (and `package.json`) and push to `main`. When
+that version has no release yet, the workflow tags `v<version>` and publishes both installers with
+a `SHA256SUMS.txt` to a GitHub release. Pushes that keep the version only build and test.
 
 ## Fair use
 

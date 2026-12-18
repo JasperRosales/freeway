@@ -1,18 +1,51 @@
-# Builds the Windows installer and the Debian package, tests them, and on a
-# pushed tag such as v0.2.0 publishes both to a GitHub release. Pull requests
-# and manual runs only build and test (the files are in the run's artifacts).
+# Builds the Windows installer and the Debian package and tests them on every
+# push and pull request. A push to main whose version (in Cargo.toml) has no
+# release yet also tags v<version> and publishes both installers to a GitHub
+# release, so releasing is: bump the version, push. Other runs only build and
+# test (the files are in the run's artifacts).
 name: Release
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# One run at a time per branch, so two quick pushes cannot both release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Is this version released yet?
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "freeway-app") | .version')
+          tag="v$version"
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$tag is already released: build and test only. Bump the version in Cargo.toml to release."
+            else
+              release=true
+              echo "$tag has no release yet: it will be published."
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
   linux:
     runs-on: ubuntu-latest
     # Built on the oldest system we support, so the .deb runs on Ubuntu 22.04+
@@ -79,21 +112,23 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [linux, windows]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [version, linux, windows]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Publish the GitHub release
+      - name: Tag and publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           cd out
-          sha256sum * > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" * \
+          sha256sum -- * > SHA256SUMS.txt
+          gh release create "$TAG" ./* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Freeway ${GITHUB_REF_NAME#v}" \
+            --target "$GITHUB_SHA" \
+            --title "Freeway ${TAG#v}" \
             --generate-notes
