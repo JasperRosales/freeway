@@ -1,0 +1,196 @@
+{
+  "name": "freeway",
+  "displayName": "Freeway: Free AI Models for OpenCode",
+  "description": "One button that gives OpenCode a pool of free AI models. Runs FreeLLMAPI and OmniRoute on Node (no Docker) and points OpenCode at them.",
+  "version": "0.1.0",
+  "publisher": "jasperrosales",
+  "license": "MIT",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#00664f",
+    "theme": "dark"
+  },
+  "pricing": "Free",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/JasperRosales/freeway.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/JasperRosales/freeway/issues"
+  },
+  "homepage": "https://github.com/JasperRosales/freeway/tree/main/vscode#readme",
+  "keywords": [
+    "ai",
+    "opencode",
+    "free",
+    "llm",
+    "openrouter",
+    "gemini",
+    "groq",
+    "freellmapi",
+    "omniroute",
+    "coding agent"
+  ],
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./src/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "freeway",
+          "title": "Freeway",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "freeway": [
+        {
+          "type": "webview",
+          "id": "freeway.panel",
+          "name": "Free AI",
+          "contextualTitle": "Freeway"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "freeway.setup",
+        "title": "Set Up Free AI / Sync Again",
+        "category": "Freeway",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "freeway.openOpenCode",
+        "title": "Open OpenCode in Terminal",
+        "category": "Freeway",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "freeway.addKey",
+        "title": "Add a Free Provider Key",
+        "category": "Freeway",
+        "icon": "$(key)"
+      },
+      {
+        "command": "freeway.removeKey",
+        "title": "Remove a Provider Key",
+        "category": "Freeway"
+      },
+      {
+        "command": "freeway.stop",
+        "title": "Stop FreeLLMAPI and OmniRoute",
+        "category": "Freeway",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "freeway.openFreeLLMAPIDashboard",
+        "title": "Open FreeLLMAPI Dashboard",
+        "category": "Freeway"
+      },
+      {
+        "command": "freeway.openOmniRouteDashboard",
+        "title": "Open OmniRoute Dashboard",
+        "category": "Freeway"
+      },
+      {
+        "command": "freeway.updateFreeLLMAPI",
+        "title": "Update FreeLLMAPI to the Newest Release",
+        "category": "Freeway"
+      },
+      {
+        "command": "freeway.showLog",
+        "title": "Show Log",
+        "category": "Freeway",
+        "icon": "$(output)"
+      },
+      {
+        "command": "freeway.showServerLog",
+        "title": "Show FreeLLMAPI Server Log",
+        "category": "Freeway"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "freeway.openOpenCode",
+          "when": "view == freeway.panel",
+          "group": "navigation@1"
+        },
+        {
+          "command": "freeway.setup",
+          "when": "view == freeway.panel",
+          "group": "navigation@2"
+        },
+        {
+          "command": "freeway.showLog",
+          "when": "view == freeway.panel",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Freeway",
+      "properties": {
+        "freeway.nodePath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to a `node` binary (22.22.2+ or 24) for FreeLLMAPI and OmniRoute. Empty: the newest nvm install, then `PATH`."
+        },
+        "freeway.startServicesOnOpen": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start FreeLLMAPI and OmniRoute when VS Code opens, once Freeway has been set up. Off: start them with the status bar item."
+        },
+        "freeway.openCodeLocation": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "panel"
+          ],
+          "enumDescriptions": [
+            "In an editor tab, with room for OpenCode's interface",
+            "In the terminal panel"
+          ],
+          "default": "editor",
+          "description": "Where Open OpenCode puts its terminal."
+        },
+        "freeway.testRequest": {
+          "type": "boolean",
+          "default": true,
+          "description": "End each setup and sync with one small request through OmniRoute, to prove the free models answer."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc -p jsconfig.json",
+    "test": "node --test test/*.test.js",
+    "package": "vsce package --out freeway.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.9.0"
+  }
+}

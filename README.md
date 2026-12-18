@@ -28,7 +28,17 @@ that share one engine. The installers are under 10 MB.
 
 ## Install
 
-Freeway needs three things it does not install for you:
+### VS Code extension (no Docker)
+
+**Freeway for VS Code** does the same setup from a sidebar in VS Code, and runs FreeLLMAPI on Node
+instead of in Docker: it downloads FreeLLMAPI's source release once and builds it with npm. It needs
+Node.js 22.22.2+ or 24 and OpenCode. Install `jasperrosales.freeway` from the VS Code Marketplace, or
+the `.vsix` from a [`vscode-v*` release](https://github.com/JasperRosales/freeway/releases). See
+[vscode/README.md](vscode/README.md).
+
+### Desktop app
+
+The desktop app needs three things it does not install for you:
 
 - **Docker**: on Linux, Docker Engine with your user in the `docker` group; on Windows,
   [Docker Desktop](https://www.docker.com/products/docker-desktop/), running.
@@ -37,7 +47,7 @@ Freeway needs three things it does not install for you:
 
 OmniRoute is installed with `npm i -g omniroute` on first run if it is missing.
 
-### Windows
+#### Windows
 
 Download `Freeway_<version>_x64-setup.exe` from the
 [latest release](https://github.com/JasperRosales/freeway/releases/latest) and run it. It
@@ -48,7 +58,7 @@ not code-signed yet, so SmartScreen may warn you first: choose **More info → R
 The command-line version is `freeway.exe` in the install folder (`%LOCALAPPDATA%\Freeway`
 unless you changed it). Add that folder to your `Path` to run `freeway` from any terminal.
 
-### Debian and Ubuntu
+#### Debian and Ubuntu
 
 Download `Freeway_<version>_amd64.deb` from the
 [latest release](https://github.com/JasperRosales/freeway/releases/latest), then:
@@ -60,7 +70,7 @@ sudo apt install ./Freeway_*_amd64.deb
 This adds Freeway to the app grid and puts `freeway` on your PATH. The package is tested on
 Debian 12 and 13 and on Ubuntu 22.04 and 24.04.
 
-### From source (Linux)
+#### From source (Linux)
 
 You need [Rust](https://rustup.rs) 1.92+, Node.js (for the Tauri build tool) and Tauri's
 build libraries:
@@ -138,6 +148,7 @@ Last, delete `~/.config/freeway` and the `omniroute` provider block from
 | `crates/freeway-core` | The engine and the CLI: Docker, FreeLLMAPI, OmniRoute, OpenCode config, model picking |
 | `src-tauri` | The window (`freeway-app`) and the installed `freeway` command |
 | `ui` | The window's page: HTML, CSS and a little JavaScript, talking to Rust through `bridge.js` |
+| `vscode` | The VS Code extension: a JavaScript port of the engine, with FreeLLMAPI on Node instead of Docker |
 
 ```bash
 npm install                                          # the Tauri build tool
@@ -145,6 +156,11 @@ cargo run -p freeway-core --example freeway -- status   # the CLI, without build
 cargo test -p freeway-core                           # add `-- --include-ignored` to also check Node/npm detection
 npm run dev                                          # the window, with the page reloading on edits
 ```
+
+For the extension: `cd vscode && npm ci && npm test && npm run check`, then `npx vsce package`. To
+release it, bump `version` in `vscode/package.json` and push a tag `vscode-v<version>`;
+[`.github/workflows/vscode.yml`](.github/workflows/vscode.yml) attaches the `.vsix` to a GitHub
+release and publishes it to the Marketplace.
 
 The engine and the CLI build anywhere Rust does. The window needs Tauri's build libraries
 (see [From source](#from-source-linux)).
