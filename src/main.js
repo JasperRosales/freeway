@@ -12,6 +12,8 @@ const P = require('./core/paths');
 
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
 app.setName('Freeway');
+// Matches build.appId, so the taskbar groups the window with its shortcut.
+if (process.platform === 'win32') app.setAppUserModelId('io.github.jasperrosales.freeway');
 
 const screenshotArg = process.argv.find((a) => a.startsWith('--screenshot='));
 let win = null;
@@ -83,7 +85,8 @@ ipcMain.handle('freeway:copy', (_e, text) => clipboard.writeText(String(text)));
 ipcMain.handle('freeway:dashboard-login', () => pipeline.dashboardLogin());
 
 ipcMain.handle('freeway:open', (_e, target) => {
-  const urls = { freellmapi: P.FLA_URL, omniroute: P.OMNI_URL, log: `file://${P.LOG_FILE}` };
+  if (target === 'log') return shell.openPath(P.LOG_FILE);
+  const urls = { freellmapi: P.FLA_URL, omniroute: P.OMNI_URL };
   if (urls[target]) return shell.openExternal(urls[target]);
   if (typeof target === 'string' && /^https?:\/\//.test(target)) return shell.openExternal(target);
   return undefined;
@@ -97,6 +100,14 @@ ipcMain.handle('freeway:launch-opencode', async () => {
   const pick = await dialog.showOpenDialog(win, { title: 'Open OpenCode in…', defaultPath: start, properties: ['openDirectory'] });
   if (pick.canceled || !pick.filePaths[0]) return { launched: false };
   const dir = pick.filePaths[0];
+  if (process.platform === 'win32') {
+    // `start` opens a new console window (Windows Terminal, if it is the
+    // default) in that folder. Paths cannot contain quotes on Windows.
+    spawn('cmd.exe', ['/d', '/c', 'start', '"OpenCode"', '/D', `"${dir}"`, `"${bin}"`], {
+      cwd: dir, detached: true, stdio: 'ignore', windowsVerbatimArguments: true,
+    }).unref();
+    return { launched: true, dir };
+  }
   const term = (await which('gnome-terminal')) || (await which('x-terminal-emulator'));
   if (!term) throw new Error('No terminal emulator found. Run "opencode" in a terminal yourself.');
   const args = term.endsWith('gnome-terminal') ? [`--working-directory=${dir}`, '--', bin] : ['-e', bin];

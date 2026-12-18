@@ -25,19 +25,49 @@ add (Google AI Studio, NVIDIA NIM, Groq, Cerebras, OpenRouter, Mistral, …) unl
 
 ## Install
 
-Needs Docker (your user in the `docker` group), Node.js 22.22+ or 24+ (nvm is fine) and
-OpenCode.
+Freeway needs three things it does not install for you:
+
+- **Docker**: on Linux, Docker Engine with your user in the `docker` group; on Windows,
+  [Docker Desktop](https://www.docker.com/products/docker-desktop/), running.
+- **[Node.js](https://nodejs.org) 22.22+ or 24+**, for OmniRoute. nvm and nvm-windows work too.
+- **[OpenCode](https://opencode.ai)**.
+
+OmniRoute is installed with `npm i -g omniroute` on first run if it is missing.
+
+### Windows
+
+Download `Freeway-Setup-<version>.exe` from the
+[latest release](https://github.com/JasperRosales/freeway/releases/latest) and run it. It
+installs for your user only, so it needs no admin rights, and adds Freeway to the Start menu
+and the desktop. The installer is not code-signed yet, so SmartScreen may warn you first: choose
+**More info → Run anyway**.
+
+The command-line version is `freeway.cmd` in the `resources\bin` folder of the install
+(`%LOCALAPPDATA%\Programs\Freeway` unless you changed it). Add that folder to your `Path`
+to run `freeway` from any terminal.
+
+### Debian and Ubuntu
+
+Download `freeway_<version>_amd64.deb` from the
+[latest release](https://github.com/JasperRosales/freeway/releases/latest), then:
+
+```bash
+sudo apt install ./freeway_*_amd64.deb
+```
+
+This adds Freeway to the app grid and puts `freeway` on your PATH. The package is tested on
+Debian 12 and 13 and on Ubuntu 22.04 and 24.04.
+
+### From source (Linux)
 
 ```bash
 npm install
 npm run install-desktop   # adds "Freeway" to the app grid and `freeway` to ~/.local/bin
 ```
 
-OmniRoute is installed with `npm i -g omniroute` on first run if it is missing.
-
 ## Use
 
-Open **Freeway** from the app grid and press **Set up free AI**. It runs six steps, and each one
+Open **Freeway** from the app grid or Start menu and press **Set up free AI**. It runs six steps, and each one
 is safe to repeat. Later presses say **Sync again**, which refreshes the model list and restarts
 anything that stopped. Then use **Open OpenCode in a folder…** or just run `opencode`. The
 default model is `omniroute/free-auto`, and `/models` in OpenCode lists the rest.
@@ -70,21 +100,42 @@ does not add itself to startup.
 | OpenCode config backups (last 10) | `~/.config/freeway/backups/` |
 | Activity log | `~/.config/freeway/freeway.log` |
 | FreeLLMAPI data (encrypted keys) | Docker volume `freeway-freellmapi-data` |
-| OmniRoute data | `~/.omniroute` |
+| OmniRoute data | `~/.omniroute` (Windows: `%APPDATA%\omniroute`) |
+
+`~` is your home folder, `%USERPROFILE%` on Windows.
 
 **FreeLLMAPI dashboard** copies its generated admin password to the clipboard and opens
 http://127.0.0.1:20140. Ports can be changed with `FREEWAY_FLA_PORT` / `FREEWAY_OMNI_PORT`.
 
 ## Remove
 
+Stop the services and delete FreeLLMAPI's container and data:
+
 ```bash
 freeway stop
 docker rm -f freeway-freellmapi && docker volume rm freeway-freellmapi-data
-rm -rf ~/.config/freeway ~/.local/share/applications/freeway.desktop ~/.local/bin/freeway
 ```
 
-Then delete the `omniroute` provider block from `~/.config/opencode/opencode.json`, or restore
-a backup.
+Then remove the app:
+
+- **Debian/Ubuntu package:** `sudo apt remove freeway`
+- **Windows:** uninstall Freeway in **Settings → Apps**.
+- **From source:** `rm -rf ~/.local/share/applications/freeway.desktop ~/.local/bin/freeway`
+
+Last, delete `~/.config/freeway` and the `omniroute` provider block from
+`~/.config/opencode/opencode.json`, or restore a backup.
+
+## Build the installers
+
+```bash
+npm run dist:deb   # dist/freeway_<version>_amd64.deb (on Linux)
+npm run dist:win   # dist/Freeway-Setup-<version>.exe (on Windows)
+npm run smoke      # checks Node/npm detection and command running on this OS
+```
+
+Pushing a tag like `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml).
+It builds both installers on GitHub's Linux and Windows runners, smoke-tests them, and publishes
+them with a `SHA256SUMS.txt` to a GitHub release. Bump `version` in `package.json` first.
 
 ## Fair use
 

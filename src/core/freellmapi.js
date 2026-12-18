@@ -6,7 +6,7 @@
 // needed, then drives it over its admin API.
 
 const P = require('./paths');
-const { run } = require('./run');
+const { run, IS_WIN } = require('./run');
 const { request, isUp, waitFor } = require('./http');
 const { writeSecretFile } = require('./state');
 
@@ -19,9 +19,14 @@ async function dockerStatus() {
   const r = await docker(['version', '--format', '{{.Server.Version}}'], { timeoutMs: 15_000 });
   if (r.code === 0) return { ok: true, version: r.stdout.trim() };
   const err = `${r.stderr}${r.stdout}`;
+  const last = err.trim().split(/\r?\n/).pop();
+  if (IS_WIN) {
+    if (/ENOENT|not recognized/i.test(err)) return { ok: false, reason: 'Docker is not installed: get Docker Desktop from https://www.docker.com/products/docker-desktop/' };
+    return { ok: false, reason: `Docker Desktop is not running: start it and wait until it says "Engine running". (${last})` };
+  }
   if (/not found|ENOENT/i.test(err)) return { ok: false, reason: 'Docker is not installed (sudo apt install docker.io).' };
   if (/permission denied/i.test(err)) return { ok: false, reason: 'No permission for Docker: add yourself to the docker group (sudo usermod -aG docker $USER) and log in again.' };
-  return { ok: false, reason: `Docker is not running: ${err.trim().split('\n').pop()}` };
+  return { ok: false, reason: `Docker is not running: ${last}` };
 }
 
 /** 'running' | 'exited' | 'created' | … | 'missing' */
