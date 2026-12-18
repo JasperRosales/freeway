@@ -31,7 +31,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The check script uses shell globs, which cmd.exe does not expand.
       - run: npm run check
+        if: runner.os == 'Linux'
       - run: npm run smoke
       - run: npm run dist:${{ matrix.target }}
 
