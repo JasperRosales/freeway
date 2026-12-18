@@ -1,5 +1,2 @@
-# Windows batch files must keep CRLF; shell scripts and deb maintainer scripts LF.
-*.cmd text eol=crlf
+# Shell scripts keep LF line endings on every checkout.
 *.sh text eol=lf
-bin/* text eol=lf
-packaging/linux/* text eol=lf

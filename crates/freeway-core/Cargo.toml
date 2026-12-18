@@ -1,0 +1,21 @@
+[package]
+name = "freeway-core"
+description = "Freeway's engine: runs FreeLLMAPI and OmniRoute and points OpenCode at them. Shared by the CLI and the window."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+getrandom = "0.4"
+regex = "1"
+# Every request goes to 127.0.0.1, so no TLS and no system proxy.
+reqwest = { version = "0.13", default-features = false }
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt-multi-thread", "sync", "time"] }

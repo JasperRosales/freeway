@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freeway</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="gantry">
+    <div class="beam" aria-hidden="true"></div>
+    <div class="signs" aria-label="How a request travels">
+      <div class="sign-wrap">
+        <article class="sign" id="sign-opencode">
+          <div class="shield" aria-hidden="true">CLI</div>
+          <h2>OpenCode</h2>
+          <p class="sign-sub" data-sub>Checking…</p>
+        </article>
+        <span class="plate" data-plate>Checking</span>
+      </div>
+      <span class="flow" aria-hidden="true">›</span>
+      <div class="sign-wrap">
+        <article class="sign" id="sign-omniroute">
+          <div class="shield" aria-hidden="true">20128</div>
+          <h2>OmniRoute</h2>
+          <p class="sign-sub" data-sub>Checking…</p>
+        </article>
+        <span class="plate" data-plate>Checking</span>
+      </div>
+      <span class="flow" aria-hidden="true">›</span>
+      <div class="sign-wrap">
+        <article class="sign" id="sign-freellmapi">
+          <div class="shield" aria-hidden="true">20140</div>
+          <h2>FreeLLMAPI</h2>
+          <p class="sign-sub" data-sub>Checking…</p>
+        </article>
+        <span class="plate" data-plate>Checking</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="road">
+      <div>
+        <button class="go" id="go" type="button">Set up free AI</button>
+        <p class="go-note" id="go-note">Starts FreeLLMAPI and OmniRoute, fetches every free model, and points OpenCode at them.</p>
+        <div class="error" id="error" role="alert" hidden></div>
+        <div class="actions">
+          <button class="btn primary" id="launch" type="button" disabled>Open OpenCode in a folder…</button>
+          <button class="btn" id="open-omni" type="button">OmniRoute dashboard</button>
+          <button class="btn" id="open-fla" type="button">FreeLLMAPI dashboard</button>
+          <button class="btn" id="stop" type="button">Stop services</button>
+        </div>
+      </div>
+      <ol class="exits" id="steps" aria-live="polite"></ol>
+    </section>
+
+    <div class="lower">
+      <section class="panel" aria-labelledby="models-title">
+        <h2 id="models-title">Models in OpenCode</h2>
+        <p>Each model carries its real context window, so OpenCode compacts the conversation before a provider would reject it.</p>
+        <div id="models"><p class="empty">Press Set up free AI to fetch the free models.</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="keys-title">
+        <h2 id="keys-title">Unlock more free models</h2>
+        <p>Some providers need a free account. Get a key once, paste it here, and Freeway syncs the new models into OpenCode. Keys stay encrypted in FreeLLMAPI.</p>
+        <div id="providers"><p class="empty">Available once FreeLLMAPI is running.</p></div>
+      </section>
+    </div>
+
+    <details class="log">
+      <summary>Activity log</summary>
+      <pre id="log"></pre>
+    </details>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="bridge.js"></script>
+  <script src="render.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

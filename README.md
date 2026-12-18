@@ -23,6 +23,9 @@ OpenCode ──► OmniRoute :20128 ──► FreeLLMAPI :20140 ──► free p
 Out of the box, with no accounts at all, about 47 free models are usable. Every free key you
 add (Google AI Studio, NVIDIA NIM, Groq, Cerebras, OpenRouter, Mistral, …) unlocks more.
 
+Freeway itself is written in Rust: a [Tauri](https://tauri.app) window and a `freeway` command
+that share one engine. The installers are under 10 MB.
+
 ## Install
 
 Freeway needs three things it does not install for you:
@@ -36,23 +39,22 @@ OmniRoute is installed with `npm i -g omniroute` on first run if it is missing.
 
 ### Windows
 
-Download `Freeway-Setup-<version>.exe` from the
+Download `Freeway_<version>_x64-setup.exe` from the
 [latest release](https://github.com/JasperRosales/freeway/releases/latest) and run it. It
-installs for your user only, so it needs no admin rights, and adds Freeway to the Start menu
-and the desktop. The installer is not code-signed yet, so SmartScreen may warn you first: choose
-**More info → Run anyway**.
+installs for your user only, so it needs no admin rights, and adds Freeway to the Start menu.
+On Windows 10 it also installs Microsoft's WebView2 runtime if it is missing. The installer is
+not code-signed yet, so SmartScreen may warn you first: choose **More info → Run anyway**.
 
-The command-line version is `freeway.cmd` in the `resources\bin` folder of the install
-(`%LOCALAPPDATA%\Programs\Freeway` unless you changed it). Add that folder to your `Path`
-to run `freeway` from any terminal.
+The command-line version is `freeway.exe` in the install folder (`%LOCALAPPDATA%\Freeway`
+unless you changed it). Add that folder to your `Path` to run `freeway` from any terminal.
 
 ### Debian and Ubuntu
 
-Download `freeway_<version>_amd64.deb` from the
+Download `Freeway_<version>_amd64.deb` from the
 [latest release](https://github.com/JasperRosales/freeway/releases/latest), then:
 
 ```bash
-sudo apt install ./freeway_*_amd64.deb
+sudo apt install ./Freeway_*_amd64.deb
 ```
 
 This adds Freeway to the app grid and puts `freeway` on your PATH. The package is tested on
@@ -60,9 +62,13 @@ Debian 12 and 13 and on Ubuntu 22.04 and 24.04.
 
 ### From source (Linux)
 
+You need [Rust](https://rustup.rs) 1.92+, Node.js (for the Tauri build tool) and Tauri's
+build libraries:
+
 ```bash
-npm install
-npm run install-desktop   # adds "Freeway" to the app grid and `freeway` to ~/.local/bin
+sudo apt install build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev
+npm run install-desktop   # builds, adds "Freeway" to the app grid and `freeway` to ~/.local/bin
 ```
 
 ## Use
@@ -125,17 +131,38 @@ Then remove the app:
 Last, delete `~/.config/freeway` and the `omniroute` provider block from
 `~/.config/opencode/opencode.json`, or restore a backup.
 
+## Develop
+
+| Where | What |
+| --- | --- |
+| `crates/freeway-core` | The engine and the CLI: Docker, FreeLLMAPI, OmniRoute, OpenCode config, model picking |
+| `src-tauri` | The window (`freeway-app`) and the installed `freeway` command |
+| `ui` | The window's page: HTML, CSS and a little JavaScript, talking to Rust through `bridge.js` |
+
+```bash
+npm install                                          # the Tauri build tool
+cargo run -p freeway-core --example freeway -- status   # the CLI, without building the window
+cargo test -p freeway-core                           # add `-- --include-ignored` to also check Node/npm detection
+npm run dev                                          # the window, with the page reloading on edits
+```
+
+The engine and the CLI build anywhere Rust does. The window needs Tauri's build libraries
+(see [From source](#from-source-linux)).
+
 ## Build the installers
 
 ```bash
-npm run dist:deb   # dist/freeway_<version>_amd64.deb (on Linux)
-npm run dist:win   # dist/Freeway-Setup-<version>.exe (on Windows)
-npm run smoke      # checks Node/npm detection and command running on this OS
+npm run build:deb   # target/release/bundle/deb/Freeway_<version>_amd64.deb (on Linux)
+npm run build:win   # target/release/bundle/nsis/Freeway_<version>_x64-setup.exe (on Windows)
 ```
 
-Pushing a tag like `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml).
-It builds both installers on GitHub's Linux and Windows runners, smoke-tests them, and publishes
-them with a `SHA256SUMS.txt` to a GitHub release. Bump `version` in `package.json` first.
+A `.deb` runs on systems at least as new as the one that built it, so release builds come from
+Ubuntu 22.04.
+
+Pushing a tag like `v0.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml).
+It builds both installers on GitHub's runners (the `.deb` in an Ubuntu 22.04 container), tests
+them, and publishes them with a `SHA256SUMS.txt` to a GitHub release. Pull requests run the same
+builds and tests without publishing. Bump `version` in `Cargo.toml` and `package.json` first.
 
 ## Fair use
 

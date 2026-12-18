@@ -1,119 +1,22 @@
 {
   "name": "freeway",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-click free AI for OpenCode: FreeLLMAPI pools the free tiers, OmniRoute routes them, OpenCode uses them.",
   "homepage": "https://github.com/JasperRosales/freeway",
   "repository": {
     "type": "git",
     "url": "https://github.com/JasperRosales/freeway.git"
   },
-  "author": {
-    "name": "JasperRosales",
-    "email": "181312441+JasperRosales@users.noreply.github.com"
-  },
-  "desktopName": "freeway.desktop",
-  "main": "src/main.js",
-  "private": true,
   "license": "MIT",
-  "bin": {
-    "freeway": "bin/freeway"
-  },
+  "private": true,
   "scripts": {
-    "start": "electron .",
-    "up": "node src/cli.js up",
-    "status": "node src/cli.js status",
-    "check": "node --check src/*.js src/core/*.js src/ui/*.js",
-    "install-desktop": "bash scripts/install-desktop.sh",
-    "dist:deb": "electron-builder --linux deb --publish never",
-    "dist:win": "electron-builder --win nsis --publish never",
-    "smoke": "node scripts/smoke-test.js"
-  },
-  "engines": {
-    "node": ">=22.22.2"
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build:deb": "tauri build --bundles deb",
+    "build:win": "tauri build --bundles nsis",
+    "install-desktop": "bash scripts/install-desktop.sh"
   },
   "devDependencies": {
-    "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
-  },
-  "build": {
-    "appId": "io.github.jasperrosales.freeway",
-    "productName": "Freeway",
-    "copyright": "Copyright © 2026 JasperRosales",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "package.json",
-      "src/**/*",
-      "assets/icon.png",
-      "assets/icon.svg"
-    ],
-    "publish": null,
-    "linux": {
-      "target": [
-        "deb"
-      ],
-      "executableName": "freeway",
-      "icon": "assets/icon.png",
-      "category": "Development",
-      "synopsis": "One-click free AI models for OpenCode",
-      "extraResources": [
-        {
-          "from": "packaging/linux/freeway",
-          "to": "bin/freeway"
-        }
-      ],
-      "desktop": {
-        "entry": {
-          "Keywords": "AI;LLM;OpenCode;OmniRoute;FreeLLMAPI;"
-        }
-      },
-      "syncDesktopName": true
-    },
-    "deb": {
-      "afterInstall": "packaging/linux/after-install.tpl",
-      "afterRemove": "packaging/linux/after-remove.tpl",
-      "packageCategory": "devel",
-      "depends": [
-        "libgtk-3-0",
-        "libnotify4",
-        "libnss3",
-        "libxss1",
-        "libxtst6",
-        "xdg-utils",
-        "libatspi2.0-0",
-        "libuuid1",
-        "libsecret-1-0",
-        "libasound2t64 | libasound2",
-        "libgbm1"
-      ]
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "assets/icon.png",
-      "extraResources": [
-        {
-          "from": "packaging/win/freeway.cmd",
-          "to": "bin/freeway.cmd"
-        }
-      ]
-    },
-    "nsis": {
-      "artifactName": "${productName}-Setup-${version}.${ext}",
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Freeway",
-      "uninstallDisplayName": "Freeway"
-    }
+    "@tauri-apps/cli": "^2"
   }
 }

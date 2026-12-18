@@ -1,0 +1,32 @@
+[package]
+name = "freeway-app"
+description = "The Freeway window and the freeway command, as installed."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+default-run = "freeway-app"
+
+[[bin]]
+name = "freeway-app"
+path = "src/main.rs"
+
+# The CLI ships in the same installers, next to the window.
+[[bin]]
+name = "freeway"
+path = "src/bin/freeway.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1"
+freeway-core = { path = "../crates/freeway-core" }
+open = "5"
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+tokio = { version = "1", features = ["sync"] }

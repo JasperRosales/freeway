@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Freeway",
+  "mainBinaryName": "freeway-app",
+  "identifier": "io.github.jasperrosales.freeway",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Freeway",
+        "width": 1180,
+        "height": 820,
+        "minWidth": 920,
+        "minHeight": 640,
+        "center": true,
+        "backgroundColor": "#3a3e41"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "nsis"],
+    "category": "DeveloperTool",
+    "shortDescription": "One-click free AI models for OpenCode",
+    "longDescription": "One-click free AI for OpenCode: FreeLLMAPI pools the free tiers, OmniRoute routes them, OpenCode uses them.",
+    "copyright": "Copyright © 2026 JasperRosales",
+    "license": "MIT",
+    "homepage": "https://github.com/JasperRosales/freeway",
+    "publisher": "JasperRosales",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "section": "devel"
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

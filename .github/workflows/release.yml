@@ -1,65 +1,85 @@
-# Builds the Windows installer and the Debian package. Pushing a tag such as
-# v0.1.0 also publishes both to a GitHub release; running it by hand only
-# builds them (download them from the run's artifacts).
+# Builds the Windows installer and the Debian package, tests them, and on a
+# pushed tag such as v0.2.0 publishes both to a GitHub release. Pull requests
+# and manual runs only build and test (the files are in the run's artifacts).
 name: Release
 
 on:
   push:
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: deb
-            files: dist/*.deb
-          - os: windows-latest
-            target: win
-            files: dist/*.exe
-    runs-on: ${{ matrix.os }}
+  linux:
+    runs-on: ubuntu-latest
+    # Built on the oldest system we support, so the .deb runs on Ubuntu 22.04+
+    # and Debian 12+ (glibc is backward compatible, not forward).
+    container: ubuntu:22.04
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential file pkg-config \
+            libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Test the engine (the ignored test needs Node, which is installed)
+        run: cargo test -p freeway-core -- --include-ignored
+      - run: npm run build:deb
+      - name: Install the .deb and run the CLI
+        run: |
+          apt-get install -y ./target/release/bundle/deb/*.deb
+          freeway --version
+          freeway status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: target/release/bundle/deb/*.deb
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - run: npm ci
-      # The check script uses shell globs, which cmd.exe does not expand.
-      - run: npm run check
-        if: runner.os == 'Linux'
-      - run: npm run smoke
-      - run: npm run dist:${{ matrix.target }}
-
-      - name: Install the .deb and run the CLI
-        if: matrix.target == 'deb'
+      - name: Test the engine (the ignored test needs Node, which is installed)
+        run: cargo test -p freeway-core -- --include-ignored
+      - run: npm run build:win
+      - name: Install silently and run the CLI
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ./dist/*.deb
-          freeway --version
-          freeway status
-
-      - name: Run the CLI from the Windows build
-        if: matrix.target == 'win'
-        shell: cmd
-        run: |
-          call dist\win-unpacked\resources\bin\freeway.cmd --version || exit /b 1
-          call dist\win-unpacked\resources\bin\freeway.cmd status || exit /b 1
-
+          $setup = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          $dir = Join-Path $env:LOCALAPPDATA 'Freeway'
+          Get-ChildItem $dir | Format-Table Name, Length
+          & (Join-Path $dir 'freeway.exe') --version
+          if ($LASTEXITCODE) { exit 1 }
+          & (Join-Path $dir 'freeway.exe') status
+          if ($LASTEXITCODE) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.target }}
-          path: ${{ matrix.files }}
+          name: windows
+          path: target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [linux, windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

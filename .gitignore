@@ -1,3 +1,4 @@
 node_modules/
 *.log
-dist/
+target/
+src-tauri/gen/
