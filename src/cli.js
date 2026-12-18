@@ -8,6 +8,10 @@
 //   freeway remove-key <platform>
 //   freeway stop               stop FreeLLMAPI and OmniRoute
 
+// Packaged builds run this file with their own Electron as Node; programs it
+// starts must not inherit that switch.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
 const readline = require('node:readline');
 const pipeline = require('./core/pipeline');
 
@@ -45,6 +49,8 @@ async function status() {
   const s = await pipeline.status();
   const yn = (b) => (b ? c(32, 'up') : c(31, 'down'));
   console.log(`Docker      ${s.docker.ok ? c(32, s.docker.version) : c(31, s.docker.reason)}`);
+  console.log(`Node.js     ${s.node.ok ? `${c(32, s.node.version)} ${c(90, s.node.bin)}${s.node.omniroute ? '' : ', OmniRoute not installed yet'}`
+    : c(31, 'no Node.js 22.22.2+ or 24+ found (OmniRoute needs it): https://nodejs.org')}`);
   console.log(`FreeLLMAPI  ${yn(s.freellmapi.serving)} (${s.freellmapi.container}) ${s.freellmapi.url}`);
   console.log(`OmniRoute   ${yn(s.omniroute.serving)} ${s.omniroute.url}`);
   console.log(`OpenCode    ${s.opencode.installed ? s.opencode.version : c(31, 'not installed')}`
@@ -64,6 +70,7 @@ async function providers() {
 
 async function main() {
   const [cmd = 'up', ...args] = process.argv.slice(2);
+  if (cmd === '--version' || cmd === 'version') { console.log(require('../package.json').version); return undefined; }
   if (cmd === 'up') return up(args);
   if (cmd === 'status') return status();
   if (cmd === 'providers') return providers();
@@ -81,7 +88,7 @@ async function main() {
     return undefined;
   }
   if (cmd === 'stop') { await pipeline.stopAll(); console.log('Stopped.'); return undefined; }
-  throw new Error(`Unknown command "${cmd}". Try: up, status, providers, add-key, remove-key, stop`);
+  throw new Error(`Unknown command "${cmd}". Try: up, status, providers, add-key, remove-key, stop, gui`);
 }
 
 main().catch((err) => {

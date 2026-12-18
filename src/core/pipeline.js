@@ -11,6 +11,7 @@ const OMNI = require('./omniroute');
 const OC = require('./opencode');
 const { plan } = require('./models');
 const { decorate } = require('./providers');
+const { findNodeRuntime } = require('./run');
 
 const STEPS = [
   { id: 'freellmapi', label: 'Start FreeLLMAPI (free-tier pool)' },
@@ -129,15 +130,17 @@ async function setup(emit = () => {}, { skipTest = false } = {}) {
 /** Fast, read-only health of every piece, for the dashboard header. */
 async function status() {
   const state = S.load();
-  const [docker, container, flaUp, omniUp, oc] = await Promise.all([
+  const [docker, container, flaUp, omniUp, oc, rt] = await Promise.all([
     FLA.dockerStatus(),
     FLA.containerState(),
     FLA.isServing(),
     OMNI.isServing(),
     OC.status(),
+    findNodeRuntime(),
   ]);
   return {
     docker,
+    node: rt ? { ok: true, version: rt.version, bin: rt.node, omniroute: Boolean(rt.omniroute) } : { ok: false },
     freellmapi: { container, serving: flaUp, url: P.FLA_URL },
     omniroute: { serving: omniUp, url: P.OMNI_URL },
     opencode: oc,

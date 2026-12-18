@@ -1,0 +1,77 @@
+# Builds the Windows installer and the Debian package. Pushing a tag such as
+# v0.1.0 also publishes both to a GitHub release; running it by hand only
+# builds them (download them from the run's artifacts).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: deb
+            files: dist/*.deb
+          - os: windows-latest
+            target: win
+            files: dist/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run smoke
+      - run: npm run dist:${{ matrix.target }}
+
+      - name: Install the .deb and run the CLI
+        if: matrix.target == 'deb'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/*.deb
+          freeway --version
+          freeway status
+
+      - name: Run the CLI from the Windows build
+        if: matrix.target == 'win'
+        shell: cmd
+        run: |
+          call dist\win-unpacked\resources\bin\freeway.cmd --version || exit /b 1
+          call dist\win-unpacked\resources\bin\freeway.cmd status || exit /b 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" * \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Freeway ${GITHUB_REF_NAME#v}" \
+            --generate-notes

@@ -5,11 +5,10 @@
 // uses. Management calls authenticate with OmniRoute's machine-bound CLI
 // token, the same credential its own `omniroute` CLI uses on loopback.
 
-const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const P = require('./paths');
-const { run, findNodeRuntime, forgetRuntime, envWithRuntime } = require('./run');
+const { runTool, findNodeRuntime, forgetRuntime } = require('./run');
 const { request, isUp, waitFor } = require('./http');
 
 async function runtimeOrThrow() {
@@ -22,8 +21,9 @@ async function runtimeOrThrow() {
 async function ensureInstalled(log) {
   let rt = await runtimeOrThrow();
   if (rt.omniroute) return rt;
-  log(`Installing OmniRoute with ${rt.npm} (one time)…`);
-  const r = await run(rt.npm, ['install', '-g', 'omniroute'], { env: envWithRuntime(rt), timeoutMs: 15 * 60_000 });
+  if (!rt.npm) throw new Error(`npm was not found next to ${rt.node}. Install OmniRoute yourself: npm i -g omniroute`);
+  log(`Installing OmniRoute with npm (node ${rt.version}, one time)…`);
+  const r = await runTool(rt, rt.npm, ['install', '-g', 'omniroute'], { timeoutMs: 15 * 60_000 });
   if (r.code !== 0) throw new Error(`npm install -g omniroute failed: ${r.stderr.trim().split('\n').pop()}`);
   forgetRuntime();
   rt = await runtimeOrThrow();
@@ -39,8 +39,8 @@ async function ensureRunning(log) {
   const rt = await ensureInstalled(log);
   if (await isServing()) return rt;
   log('Starting OmniRoute in the background…');
-  const r = await run(rt.omniroute, ['serve', '--daemon', '--no-open', '--no-tray', '--port', String(P.OMNI_PORT)], {
-    env: envWithRuntime(rt), timeoutMs: 180_000,
+  const r = await runTool(rt, rt.omniroute, ['serve', '--daemon', '--no-open', '--no-tray', '--port', String(P.OMNI_PORT)], {
+    timeoutMs: 180_000,
   });
   if (r.code !== 0 && !(await isServing())) {
     throw new Error(`omniroute serve failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-3).join(' ')}`);
@@ -51,7 +51,7 @@ async function ensureRunning(log) {
 
 async function stop() {
   const rt = await findNodeRuntime();
-  if (rt?.omniroute) await run(rt.omniroute, ['stop'], { env: envWithRuntime(rt), timeoutMs: 60_000 });
+  if (rt?.omniroute) await runTool(rt, rt.omniroute, ['stop'], { timeoutMs: 60_000 });
 }
 
 let tokenCache = null;
@@ -61,9 +61,7 @@ async function cliToken() {
   if (tokenCache) return tokenCache;
   const rt = await runtimeOrThrow();
   if (!rt.omniroute) throw new Error('OmniRoute is not installed.');
-  // bin/omniroute → …/node_modules/omniroute/bin/omniroute.mjs
-  const pkgRoot = path.dirname(path.dirname(fs.realpathSync(rt.omniroute)));
-  const mod = await import(pathToFileURL(path.join(pkgRoot, 'bin', 'cli', 'utils', 'cliToken.mjs')).href);
+  const mod = await import(pathToFileURL(path.join(rt.omnirouteRoot, 'bin', 'cli', 'utils', 'cliToken.mjs')).href);
   tokenCache = { header: mod.CLI_TOKEN_HEADER || 'x-omniroute-cli-token', value: await mod.getCliToken() };
   return tokenCache;
 }
