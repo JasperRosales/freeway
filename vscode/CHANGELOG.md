@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+Renamed to "Freeway: OmniRoute & FreeLLMAPI configurator for OpenCode". First release on the VS Code Marketplace.
+
 ## 0.1.0
 
 First release.

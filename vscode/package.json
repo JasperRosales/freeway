@@ -1,8 +1,8 @@
 {
   "name": "freeway",
-  "displayName": "Freeway: Free AI Models for OpenCode",
+  "displayName": "Freeway: OmniRoute & FreeLLMAPI configurator for OpenCode",
   "description": "One button that gives OpenCode a pool of free AI models. Runs FreeLLMAPI and OmniRoute on Node (no Docker) and points OpenCode at them.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "jasperrosales",
   "license": "MIT",
   "icon": "icon.png",
