@@ -32,7 +32,7 @@ that share one engine. The installers are under 10 MB.
 
 **Freeway for VS Code** does the same setup from a sidebar in VS Code, and runs FreeLLMAPI on Node
 instead of in Docker: it downloads FreeLLMAPI's source release once and builds it with npm. It needs
-Node.js 22.22.2+ or 24 and OpenCode. Install `jasperrosales.freeway` from the VS Code Marketplace, or
+Node.js 22.22.2+ or 24 and OpenCode. Install `jasperrosales.freeway-opencode` from the VS Code Marketplace, or
 the `.vsix` from a [`vscode-v*` release](https://github.com/JasperRosales/freeway/releases). See
 [vscode/README.md](vscode/README.md).
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3
+
+Published under a new ID, `jasperrosales.freeway-opencode`, because `jasperrosales.freeway` was removed
+from the VS Code Marketplace. If you have the old one installed, uninstall it and install this one: both
+register the same commands. Your setup, keys and OpenCode config stay as they are, because they live in
+`~/.config/freeway`, not in the extension.
+
 ## 0.1.2
 
 - **Stop services** now also stops a setup that is still running. Before, pressing it while OmniRoute
