@@ -42,11 +42,16 @@ function cmdQuote(arg) {
  * program could not start or was killed.
  * @param {string} cmd
  * @param {string[]} args
- * @param {{ env?: Record<string,string>, input?: string, timeout?: number, cwd?: string, onLine?: (line: string) => void }} [opts]
+ * @param {{ env?: Record<string,string>, input?: string, timeout?: number, cwd?: string, onLine?: (line: string) => void, signal?: AbortSignal }} [opts]
+ *   signal: kill the program when it aborts (Stop pressed during a setup).
  * @returns {Promise<{ code: number, stdout: string, stderr: string }>}
  */
 function run(cmd, args, opts = {}) {
   return new Promise((resolve) => {
+    if (opts.signal && opts.signal.aborted) {
+      resolve({ code: -1, stdout: '', stderr: `${cmd} stopped` });
+      return;
+    }
     const viaShell = IS_WIN && /\.(cmd|bat)$/i.test(cmd);
     let child;
     try {
@@ -69,8 +74,14 @@ function run(cmd, args, opts = {}) {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      if (opts.signal) opts.signal.removeEventListener('abort', onAbort);
       resolve({ code, stdout, stderr: stderr + extra });
     };
+    const onAbort = () => {
+      child.kill();
+      finish(-1, `${cmd} stopped`);
+    };
+    if (opts.signal) opts.signal.addEventListener('abort', onAbort, { once: true });
     const lines = (onChunk) => {
       let rest = '';
       return (chunk) => {

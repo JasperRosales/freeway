@@ -26,6 +26,16 @@ const STEPS = [
 
 const label = (id) => (STEPS.find((s) => s.id === id) || { label: id }).label;
 
+/** What a setup ended by Stop rejects with. The sidebar and commands stay quiet about it. */
+const STOPPED = 'Setup stopped.';
+
+class StoppedError extends Error {
+  constructor() {
+    super(STOPPED);
+    this.name = 'StoppedError';
+  }
+}
+
 /**
  * Everything setup reports: `{type: 'step', id, status, detail}` with status
  * run | ok | fail | skip, or `{type: 'log', line}`.
@@ -37,13 +47,25 @@ function log(line) {
   events.emit('event', { type: 'log', line });
 }
 
-async function step(id, fn) {
+/**
+ * @param {string} id
+ * @param {() => Promise<string | void>} fn
+ * @param {AbortSignal} signal
+ */
+async function step(id, fn, signal) {
+  if (signal.aborted) throw new StoppedError();
   events.emit('event', { type: 'step', id, status: 'run' });
   try {
     const detail = (await fn()) || '';
+    if (signal.aborted) throw new StoppedError();
     events.emit('event', { type: 'step', id, status: 'ok', detail: detail || undefined });
     log(`✔ ${label(id)}${detail ? ` — ${detail}` : ''}`);
   } catch (err) {
+    if (signal.aborted) {
+      events.emit('event', { type: 'step', id, status: 'skip', detail: STOPPED });
+      log(`■ ${label(id)} — stopped`);
+      throw new StoppedError();
+    }
     const message = err && err.message ? err.message : String(err);
     events.emit('event', { type: 'step', id, status: 'fail', detail: message });
     log(`✖ ${id}: ${message}`);
@@ -51,7 +73,11 @@ async function step(id, fn) {
   }
 }
 
-async function runSetup(skipTest) {
+/**
+ * @param {boolean} skipTest
+ * @param {AbortSignal} signal
+ */
+async function runSetup(skipTest, signal) {
   const st = state.loadWithSecrets();
   let unified = '';
   /** @type {ReturnType<typeof models.plan> | null} */
@@ -63,7 +89,7 @@ async function runSetup(skipTest) {
   let test = null;
 
   await step('freellmapi', async () => {
-    const mode = await native.ensureRunning(st, log);
+    const mode = await native.ensureRunning(st, log, signal);
     const token = await fla.login(st);
     unified = await fla.unifiedKey(token);
     const added = await fla.enableKeyless(token);
@@ -72,7 +98,7 @@ async function runSetup(skipTest) {
     const extra = added.length ? ` (+${added.join(', ')})` : '';
     const where = mode === 'external' ? `, using the FreeLLMAPI already on port ${P.flaPort}` : '';
     return `${configured} providers active${extra}${where}`;
-  });
+  }, signal);
 
   await step('catalog', async () => {
     const roster = await fla.models(unified);
@@ -80,13 +106,13 @@ async function runSetup(skipTest) {
     picked = models.plan(roster, pinned);
     if (picked.available === 0) throw new Error('FreeLLMAPI has no usable models yet. Add a free provider key and try again.');
     return `${picked.available} of ${picked.total} free models usable right now`;
-  });
+  }, signal);
   const plan = /** @type {ReturnType<typeof models.plan>} */ (/** @type {unknown} */ (picked));
 
   await step('omniroute', async () => {
-    const rt = await omni.ensureRunning(log);
+    const rt = await omni.ensureRunning(log, signal);
     return `node ${rt.version}`;
-  });
+  }, signal);
 
   await step('wire', async () => {
     const wired = await omni.ensureFreeLlmApiNode(unified, log);
@@ -95,7 +121,7 @@ async function runSetup(skipTest) {
     key = await omni.ensureApiKey(st.omniroute);
     state.update('omniroute', { ...wired, apiKey: key.apiKey, apiKeyId: key.apiKeyId });
     return `${imported.length} models imported, combos: ${plan.combos.map((c) => c.name).join(', ')}`;
-  });
+  }, signal);
   const apiKey = /** @type {{ apiKey: string }} */ (/** @type {unknown} */ (key)).apiKey;
 
   await step('opencode', async () => {
@@ -107,16 +133,16 @@ async function runSetup(skipTest) {
     if (written.backup) log(`Previous OpenCode config saved to ${written.backup}`);
     if (!(await oc.status()).installed) log('⚠ OpenCode is not installed yet; the config is ready for when it is.');
     return `${Object.keys(plan.opencodeModels).length} models, default ${written.model}`;
-  });
+  }, signal);
   const model = /** @type {{ model: string }} */ (/** @type {unknown} */ (written)).model;
 
   if (skipTest) {
     events.emit('event', { type: 'step', id: 'test', status: 'skip' });
   } else {
     await step('test', async () => {
-      test = await omni.chatTest(apiKey, plan.defaultModel);
+      test = await omni.chatTest(apiKey, plan.defaultModel, signal);
       return `answered in ${(test.ms / 1000).toFixed(1)}s via ${test.servedBy}`;
-    });
+    }, signal);
   }
 
   const summary = {
@@ -135,17 +161,24 @@ async function runSetup(skipTest) {
 
 /** @type {Promise<any> | null} */
 let running = null;
+/** Aborts the running setup. @type {AbortController | null} */
+let controller = null;
 
 /** Run the whole setup; a second call while one runs joins it. */
 function setup(skipTest = false) {
   if (!running) {
-    running = runSetup(skipTest).finally(() => {
+    const own = new AbortController();
+    controller = own;
+    running = runSetup(skipTest, own.signal).finally(() => {
       running = null;
+      if (controller === own) controller = null;
       events.emit('event', { type: 'done' });
     });
   }
   return running;
 }
+
+const isStopped = (err) => Boolean(err && (err.name === 'StoppedError' || err.message === STOPPED));
 
 const isRunning = () => running != null;
 
@@ -214,6 +247,14 @@ async function removeProviderKeys(platform) {
 
 /** Stop both services. `{freellmapi: 'stopped' | 'not-ours' | 'not-running'}` */
 async function stopAll() {
+  // A setup in flight would otherwise keep waiting for, or restart, what we
+  // stop. End it first; it unwinds within a couple of seconds.
+  const job = running;
+  if (job && controller) {
+    log('Stopping the setup that is running…');
+    controller.abort();
+    await job.catch(() => undefined);
+  }
   const [ours] = await Promise.all([native.stop(), omni.stop()]);
   omni.forgetToken();
   const left = !ours && (await fla.isServing());
@@ -233,6 +274,8 @@ async function updateFreeLlmApi() {
 
 module.exports = {
   STEPS,
+  STOPPED,
+  isStopped,
   events,
   setup,
   isRunning,

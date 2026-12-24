@@ -8,7 +8,7 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { P, OMNI_NODE_NAME, OMNI_NODE_PREFIX, OMNI_KEY_NAME } = require('./paths');
+const { P, OMNI_NODE_NAME, OMNI_NODE_PREFIX, OMNI_KEY_NAME, OMNIROUTE_SPEC } = require('./paths');
 const { request, isUp, waitFor, HttpError } = require('./http');
 const { run, runTool, findNodeRuntime, forgetRuntimes } = require('./run');
 
@@ -21,13 +21,13 @@ async function runtimeOrErr() {
 }
 
 /** Install OmniRoute globally into the chosen Node runtime if it is missing. */
-async function ensureInstalled(log) {
+async function ensureInstalled(log, signal) {
   let rt = await runtimeOrErr();
   if (rt.omniroute) return rt;
   if (!rt.npm) throw new Error(`npm was not found next to ${rt.node}. Install OmniRoute yourself: npm i -g omniroute`);
-  log(`Installing OmniRoute with npm (node ${rt.version}, one time)…`);
-  const r = await runTool(rt, rt.npm, ['install', '-g', 'omniroute'], { timeout: 15 * 60 });
-  if (r.code !== 0) throw new Error(`npm install -g omniroute failed: ${lastLines(r.stderr, 1)}`);
+  log(`Installing OmniRoute with npm (${OMNIROUTE_SPEC}, node ${rt.version}, one time)…`);
+  const r = await runTool(rt, rt.npm, ['install', '-g', OMNIROUTE_SPEC], { timeout: 15 * 60, signal });
+  if (r.code !== 0) throw new Error(`npm install -g ${OMNIROUTE_SPEC} failed: ${lastLines(r.stderr, 1)}`);
   forgetRuntimes();
   rt = await runtimeOrErr();
   if (!rt.omniroute) throw new Error('OmniRoute installed but its binary was not found.');
@@ -38,18 +38,20 @@ async function isServing() {
   return isUp(`${P.omniUrl()}/api/health`);
 }
 
-async function ensureRunning(log) {
-  const rt = await ensureInstalled(log);
+async function ensureRunning(log, signal) {
+  const rt = await ensureInstalled(log, signal);
   if (await isServing()) return rt;
   log('Starting OmniRoute in the background…');
   const omni = /** @type {import('./run').Tool} */ (rt.omniroute);
   const r = await runTool(rt, omni, ['serve', '--daemon', '--no-open', '--no-tray', '--port', String(P.omniPort)], {
     timeout: 180,
+    signal,
   });
+  if (signal && signal.aborted) throw new Error('stopped');
   if (r.code !== 0 && !(await isServing())) {
     throw new Error(`omniroute serve failed: ${lastLines(r.stderr.trim() ? r.stderr : r.stdout, 3)}`);
   }
-  await waitFor(isServing, 120, 'OmniRoute to answer');
+  await waitFor(isServing, 120, 'OmniRoute to answer', () => Boolean(signal && signal.aborted));
   return rt;
 }
 
@@ -148,7 +150,7 @@ async function upsertCombo(combo) {
 }
 
 /** One tiny request through OmniRoute, as OpenCode would send it. `{ms, servedBy, reply}` */
-async function chatTest(apiKey, model) {
+async function chatTest(apiKey, model, signal) {
   const started = Date.now();
   const body = {
     model,
@@ -157,7 +159,7 @@ async function chatTest(apiKey, model) {
   };
   let data;
   try {
-    data = await request(`${P.omniUrl()}/v1/chat/completions`, { method: 'POST', body, bearer: apiKey, timeout: 180 });
+    data = await request(`${P.omniUrl()}/v1/chat/completions`, { method: 'POST', body, bearer: apiKey, timeout: 180, signal });
   } catch (err) {
     if (err instanceof HttpError && err.status) {
       const b = err.body;

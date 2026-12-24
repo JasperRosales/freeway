@@ -6,6 +6,7 @@
 
 const vscode = require('vscode');
 const pipeline = require('./engine/pipeline');
+const state = require('./engine/state');
 const { setNodeOverride } = require('./engine/run');
 const { Sidebar } = require('./sidebar');
 const { registerCommands } = require('./commands');
@@ -23,6 +24,8 @@ function activate(context) {
 
   /** The latest status, shared by the status bar, sidebar and commands. */
   const shared = {
+    /** Remembers the user's yes to downloading FreeLLMAPI and OmniRoute. */
+    memento: context.globalState,
     /** @type {any} */
     status: null,
     /** Step states and log of the current or last setup, for a reopened sidebar. */
@@ -53,7 +56,7 @@ function activate(context) {
     }),
   );
 
-  /** @param {any} s */
+  /** @param {any} s null before the first check */
   function paintBar(s) {
     if (pipeline.isRunning()) {
       bar.text = '$(sync~spin) Free AI: setting up…';
@@ -62,14 +65,14 @@ function activate(context) {
       bar.backgroundColor = undefined;
       return;
     }
-    const ready = s.freellmapi.serving && s.omniroute.serving && s.opencode.configured;
+    const ready = s && s.freellmapi.serving && s.omniroute.serving && s.opencode.configured;
     if (ready) {
       const n = s.lastSync ? `${s.lastSync.available} free models` : 'free models';
       bar.text = '$(sparkle) Free AI';
       bar.tooltip = `Freeway: ${n} ready for OpenCode (${String(s.opencode.model || '').replace('omniroute/', '')}). Click for details.`;
       bar.command = 'freeway.panel.focus';
       bar.backgroundColor = undefined;
-    } else if (s.lastSync) {
+    } else if (s && s.lastSync) {
       bar.text = '$(debug-pause) Free AI stopped';
       bar.tooltip = 'FreeLLMAPI or OmniRoute is not running, so OpenCode cannot reach the free models. Click to start them.';
       bar.command = 'freeway.setup';
@@ -100,16 +103,22 @@ function activate(context) {
 
   registerCommands(context, shared, output);
 
-  shared.refresh().then((s) => {
-    const cfg = vscode.workspace.getConfiguration('freeway');
-    const stopped = s && s.lastSync && !(s.freellmapi.serving && s.omniroute.serving);
-    if (stopped && cfg.get('startServicesOnOpen', false)) {
-      output.appendLine('Starting FreeLLMAPI and OmniRoute (freeway.startServicesOnOpen)…');
-      pipeline.setup(true).catch((err) => output.appendLine(`Start failed: ${err.message}`));
-    }
-  });
+  // Until Freeway has been set up once, it checks nothing and runs nothing on
+  // its own: the status bar offers setup, and the sidebar checks when opened.
+  const setUpBefore = () => Boolean(shared.status || (state.load().opencode || {}).lastSync);
+  paintBar(null);
+  if (setUpBefore()) {
+    shared.refresh().then((s) => {
+      const cfg = vscode.workspace.getConfiguration('freeway');
+      const stopped = s && s.lastSync && !(s.freellmapi.serving && s.omniroute.serving);
+      if (stopped && cfg.get('startServicesOnOpen', false)) {
+        output.appendLine('Starting FreeLLMAPI and OmniRoute (freeway.startServicesOnOpen)…');
+        pipeline.setup(true).catch((err) => output.appendLine(`Start failed: ${err.message}`));
+      }
+    });
+  }
   const timer = setInterval(() => {
-    if (vscode.window.state.focused && !pipeline.isRunning()) shared.refresh();
+    if (vscode.window.state.focused && !pipeline.isRunning() && setUpBefore()) shared.refresh();
   }, 30_000);
   context.subscriptions.push({ dispose: () => clearInterval(timer) });
 }

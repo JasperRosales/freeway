@@ -22,6 +22,23 @@ OpenCode ──► OmniRoute :20128 ──► FreeLLMAPI :20140 ──► free p
 With no accounts at all, about 47 free models are usable. Every free key you add (Google AI Studio,
 NVIDIA NIM, Groq, Cerebras, OpenRouter, Mistral, …) unlocks more.
 
+## What Freeway downloads and runs
+
+Nothing until you press **Set up free AI** and agree. Before the first setup, Freeway shows this list
+and asks once:
+
+- **FreeLLMAPI 0.16.79**, as a source release from
+  [github.com/tashfeenahmed/freellmapi](https://github.com/tashfeenahmed/freellmapi). Freeway installs its
+  npm packages and builds it in `~/.local/share/freeway/freellmapi`. That is the release this version was
+  tested with. **Freeway: Update FreeLLMAPI to the Newest Release** moves to a newer one, after asking.
+- **OmniRoute 3.x**, from npm (`npm install -g omniroute@3`), if it is not installed yet.
+
+Both run on `127.0.0.1` only. Freeway sends no telemetry. Your prompts go from OpenCode through OmniRoute
+and FreeLLMAPI to the free providers they pick. Until you set it up, the extension starts no programs and
+makes no network requests. In a folder you have not trusted (Restricted Mode), it does not open OpenCode.
+
+Freeway is unofficial and is not affiliated with OpenCode, OmniRoute or FreeLLMAPI.
+
 ## What you need
 
 - **[Node.js](https://nodejs.org) 22.22.2+ or 24**, with npm. nvm and nvm-windows installs are found
@@ -33,7 +50,7 @@ OmniRoute is installed with `npm i -g omniroute` the first time if it is missing
 ## Use
 
 Open **Freeway** in the activity bar and press **Set up free AI**. It runs six steps, and each one is
-safe to repeat:
+safe to repeat. **Stop services** also stops a setup that is still running:
 
 1. Start FreeLLMAPI. The first time, this downloads and builds it (a few minutes).
 2. Fetch the free models.

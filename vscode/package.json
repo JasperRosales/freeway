@@ -1,8 +1,8 @@
 {
   "name": "freeway",
-  "displayName": "Freeway: OmniRoute & FreeLLMAPI configurator for OpenCode",
-  "description": "One button that gives OpenCode a pool of free AI models. Runs FreeLLMAPI and OmniRoute on Node (no Docker) and points OpenCode at them.",
-  "version": "0.1.1",
+  "displayName": "Freeway: Free AI Models for OpenCode",
+  "description": "One button that gives OpenCode a pool of free AI models: sets up the open-source FreeLLMAPI and OmniRoute on Node (no Docker), with your consent, and points OpenCode at them. Unofficial; not affiliated with OpenCode, OmniRoute or FreeLLMAPI.",
+  "version": "0.1.2",
   "publisher": "jasperrosales",
   "license": "MIT",
   "icon": "icon.png",
@@ -25,9 +25,6 @@
     "opencode",
     "free",
     "llm",
-    "openrouter",
-    "gemini",
-    "groq",
     "freellmapi",
     "omniroute",
     "coding agent"
@@ -45,7 +42,8 @@
   "main": "./src/extension.js",
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "In Restricted Mode, Freeway still manages FreeLLMAPI and OmniRoute, but does not open OpenCode, which can run commands in the folder."
     },
     "virtualWorkspaces": false
   },

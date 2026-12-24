@@ -19,7 +19,10 @@ const OPENCODE_PROVIDER_ID = 'omniroute';
 
 // FreeLLMAPI runs from its source release on Node, no Docker.
 const FLA_REPO = 'tashfeenahmed/freellmapi';
-const FLA_FALLBACK_TAG = 'v0.16.77';
+// What a first setup installs: the release this version was tested with.
+const FLA_TESTED_TAG = 'v0.16.79';
+// OmniRoute's major version this version was tested with (npm i -g).
+const OMNIROUTE_SPEC = 'omniroute@3';
 
 /** A directory from the environment, ignoring blank values. */
 function envDir(name) {
@@ -90,5 +93,6 @@ module.exports = {
   COMBO_FAST_NAME,
   OPENCODE_PROVIDER_ID,
   FLA_REPO,
-  FLA_FALLBACK_TAG,
+  FLA_TESTED_TAG,
+  OMNIROUTE_SPEC,
 };

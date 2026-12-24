@@ -92,7 +92,8 @@ async function runSetup() {
   paintButtons();
   try {
     const summary = await call('setup');
-    toast(`Ready: ${summary.available} free models, OpenCode uses ${String(summary.model).replace('omniroute/', '')}.`);
+    // null: the user declined the download, or pressed Stop.
+    if (summary) toast(`Ready: ${summary.available} free models, OpenCode uses ${String(summary.model).replace('omniroute/', '')}.`);
   } catch (err) {
     showError(err.message);
   } finally {

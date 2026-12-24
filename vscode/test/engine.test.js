@@ -155,3 +155,30 @@ test('a refused connection reads like Node', async () => {
     return true;
   });
 });
+
+test('an aborted signal kills a running program at once', async () => {
+  const ctl = new AbortController();
+  const started = Date.now();
+  const job = run(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], { timeout: 60, signal: ctl.signal });
+  setTimeout(() => ctl.abort(), 200);
+  const r = await job;
+  assert.equal(r.code, -1);
+  assert.match(r.stderr, /stopped/);
+  assert.ok(Date.now() - started < 5000, 'run() returned promptly');
+  const again = await run(process.execPath, ['-e', ''], { signal: ctl.signal });
+  assert.equal(again.code, -1, 'an already-aborted signal does not start the program');
+});
+
+test('an aborted signal ends a request that waits for an answer', async () => {
+  const http = require('node:http');
+  const server = http.createServer(() => {}); // never answers
+  await new Promise((r) => server.listen({ port: 0, host: '127.0.0.1' }, () => r(null)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  const ctl = new AbortController();
+  setTimeout(() => ctl.abort(), 200);
+  const started = Date.now();
+  await assert.rejects(request(`http://127.0.0.1:${port}/`, { timeout: 60, signal: ctl.signal }), /stopped/);
+  assert.ok(Date.now() - started < 5000);
+  server.closeAllConnections();
+  server.close();
+});

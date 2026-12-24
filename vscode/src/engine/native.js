@@ -7,7 +7,7 @@
 const cp = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const { P, IS_WIN, FLA_REPO, FLA_FALLBACK_TAG } = require('./paths');
+const { P, IS_WIN, FLA_REPO, FLA_TESTED_TAG } = require('./paths');
 const { run, runTool, cleanEnv, envWithRuntime, findFlaRuntime } = require('./run');
 const { waitFor, sleep } = require('./http');
 const fla = require('./freellmapi');
@@ -39,7 +39,7 @@ async function latestTag() {
   } catch {
     // Offline or rate limited: fall through.
   }
-  return FLA_FALLBACK_TAG;
+  return FLA_TESTED_TAG;
 }
 
 function tarBin() {
@@ -92,8 +92,9 @@ async function withInstallLock(log, fn) {
  * Download and build one release. Returns `{version, dir}`.
  * @param {string} tag
  * @param {(line: string) => void} log
+ * @param {AbortSignal} [signal] Stop pressed: abandon the build.
  */
-async function install(tag, log) {
+async function install(tag, log, signal) {
   const rt = await findFlaRuntime();
   if (!rt || !rt.npm) {
     throw new Error('FreeLLMAPI needs Node.js 22.22.2+ or 24 with npm. Install it from https://nodejs.org (or nvm install 24).');
@@ -107,23 +108,24 @@ async function install(tag, log) {
 
   log(`Downloading FreeLLMAPI ${version} (source, ~10 MB)…`);
   const url = `https://codeload.github.com/${FLA_REPO}/tar.gz/refs/tags/${tag}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(5 * 60 * 1000) }).catch((err) => {
+  const timeout = AbortSignal.timeout(5 * 60 * 1000);
+  const res = await fetch(url, { signal: signal ? AbortSignal.any([timeout, signal]) : timeout }).catch((err) => {
     throw new Error(`Could not download FreeLLMAPI: ${err.cause?.code || err.message}`);
   });
   if (!res.ok) throw new Error(`Could not download FreeLLMAPI ${tag}: HTTP ${res.status}`);
   const archive = path.join(P.flaRoot, `freellmapi-${version}.tar.gz`);
   fs.writeFileSync(archive, Buffer.from(await res.arrayBuffer()));
-  const x = await run(tarBin(), ['-xzf', archive, '-C', work, '--strip-components=1'], { timeout: 300 });
+  const x = await run(tarBin(), ['-xzf', archive, '-C', work, '--strip-components=1'], { timeout: 300, signal });
   fs.rmSync(archive, { force: true });
   if (x.code !== 0) throw new Error(`Could not unpack FreeLLMAPI: ${lastLines(x.stderr, 2)}`);
 
   const env = { npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   const npmRun = (args, timeout) =>
-    runTool(rt, npm, args, { cwd: work, env, timeout, onLine: throttled(log) });
+    runTool(rt, npm, args, { cwd: work, env, timeout, signal, onLine: throttled(log) });
 
   log(`Installing FreeLLMAPI's packages with npm (node ${rt.version}, a few minutes the first time)…`);
   let r = await npmRun(['ci', '--workspace=shared', '--workspace=server', '--workspace=client'], 20 * 60);
-  if (r.code !== 0) {
+  if (r.code !== 0 && !(signal && signal.aborted)) {
     log('  Retrying with a full install…');
     r = await npmRun(['ci'], 20 * 60);
   }
@@ -175,7 +177,7 @@ async function ownPid() {
 }
 
 /** Start the installed build in the background. */
-async function start(build, st, log) {
+async function start(build, st, log, signal) {
   const rt = await findFlaRuntime();
   if (!rt) throw new Error('No Node.js 22.22.2+ or 24 found to run FreeLLMAPI. Install one with nvm (nvm install 24).');
   state.ensureDir(P.flaDataDir);
@@ -209,7 +211,7 @@ async function start(build, st, log) {
   state.writeSecretFile(P.flaPidFile, JSON.stringify({ pid: child.pid, dir: build.dir, version: build.version }));
   log(`Started FreeLLMAPI ${build.version} (pid ${child.pid}).`);
   try {
-    await waitFor(fla.isServing, 120, 'FreeLLMAPI to answer', () => exited);
+    await waitFor(fla.isServing, 120, 'FreeLLMAPI to answer', () => exited || Boolean(signal && signal.aborted));
   } catch (err) {
     const why = exited ? 'FreeLLMAPI stopped right after starting' : err.message;
     throw new Error(`${why}. Last log lines:\n${recentLog(15)}`);
@@ -256,20 +258,23 @@ async function importFromDocker(log) {
  * else start our build, installing it first if needed. Returns the mode.
  * @returns {Promise<'native' | 'external'>}
  */
-async function ensureRunning(st, log) {
+async function ensureRunning(st, log, signal) {
   if (await fla.isServing()) return (await ownPid()) ? 'native' : 'external';
   let build = installed();
   if (!build) {
     build = await withInstallLock(log, async () => {
       const again = installed();
       if (again) return again;
-      const made = await install(await latestTag(), log);
+      // First install: the release this version was tested with. "Update
+      // FreeLLMAPI" moves to the newest one when the user asks for it.
+      const made = await install(FLA_TESTED_TAG, log, signal);
       state.update('freellmapiNative', { ...made, installedAt: new Date().toISOString() });
       return made;
     });
   }
+  if (signal && signal.aborted) throw new Error('stopped');
   await importFromDocker(log);
-  await start(build, st, log);
+  await start(build, st, log, signal);
   return 'native';
 }
 

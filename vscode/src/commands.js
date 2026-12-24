@@ -5,10 +5,48 @@
 const fs = require('node:fs');
 const vscode = require('vscode');
 const pipeline = require('./engine/pipeline');
-const { P, IS_WIN } = require('./engine/paths');
+const { P, IS_WIN, FLA_REPO, FLA_TESTED_TAG, OMNIROUTE_SPEC } = require('./engine/paths');
 const { which } = require('./engine/run');
 
 const plain = (err) => String((err && err.message) || err);
+const CONSENT_KEY = 'freeway.installConsent';
+
+/**
+ * Before the first download or install, say exactly what Freeway will fetch
+ * and run, and go on only with a yes. Asked once; nothing is asked when both
+ * are already installed.
+ * @param {any} shared
+ * @returns {Promise<boolean>}
+ */
+async function consentToInstall(shared) {
+  if (shared.memento && shared.memento.get(CONSENT_KEY)) return true;
+  const s = shared.status || (await shared.refresh());
+  const needFla = !s || (!s.freellmapi.serving && !s.freellmapi.installed);
+  const needOmni = !s || (s.node.ok && !s.node.omniroute);
+  if (!needFla && !needOmni) return true;
+  const lines = [];
+  if (needFla) {
+    lines.push(
+      `• Download FreeLLMAPI ${FLA_TESTED_TAG.replace(/^v/, '')} (source) from github.com/${FLA_REPO}, ` +
+        `install its npm packages and build it, in ${P.flaRoot}.`,
+    );
+  }
+  if (needOmni) lines.push(`• Install OmniRoute from npm: npm install -g ${OMNIROUTE_SPEC}.`);
+  lines.push(
+    '• Run both in the background on 127.0.0.1 only. They keep running after VS Code closes; "Stop services" ends them.',
+    '• Add an "omniroute" provider to your OpenCode config (the old file is backed up first).',
+    '',
+    'FreeLLMAPI and OmniRoute are third-party open-source projects, not part of Freeway. Your prompts go to the free AI providers they route to.',
+  );
+  const pick = await vscode.window.showInformationMessage(
+    'Freeway will download and run two open-source programs',
+    { modal: true, detail: lines.join('\n') },
+    'Set up',
+  );
+  if (pick !== 'Set up') return false;
+  if (shared.memento) await shared.memento.update(CONSENT_KEY, true);
+  return true;
+}
 
 /**
  * Set up or sync, with a progress notification when the sidebar is not open.
@@ -18,6 +56,7 @@ const plain = (err) => String((err && err.message) || err);
  *   say when it is ready or failed. The sidebar shows both itself.
  */
 async function setup(shared, opts = {}) {
+  if (!pipeline.isRunning() && !(await consentToInstall(shared))) return null;
   const skipTest = !vscode.workspace.getConfiguration('freeway').get('testRequest', true);
   const job = pipeline.setup(skipTest);
   shared.refresh();
@@ -47,6 +86,7 @@ async function setup(shared, opts = {}) {
     if (pick) await openOpenCode(shared);
     return summary;
   } catch (err) {
+    if (pipeline.isStopped(err)) return null;
     if (opts.errors !== false) {
       vscode.window.showErrorMessage(`Freeway: ${plain(err)}`, 'Show Log').then((pick) => {
         if (pick) vscode.commands.executeCommand('freeway.showLog');
@@ -74,6 +114,15 @@ async function pickFolder() {
 
 /** Start OpenCode in a terminal, in the workspace folder. */
 async function openOpenCode(shared) {
+  if (!vscode.workspace.isTrusted) {
+    // OpenCode reads the folder's own config and can run commands in it.
+    const pick = await vscode.window.showWarningMessage(
+      'Freeway opens OpenCode only in a trusted folder, because OpenCode can run commands and read project config there.',
+      'Manage Workspace Trust',
+    );
+    if (pick) vscode.commands.executeCommand('workbench.trust.manage');
+    return { launched: false };
+  }
   const bin = which('opencode');
   if (!bin) {
     const pick = await vscode.window.showWarningMessage(
@@ -93,7 +142,7 @@ async function openOpenCode(shared) {
     if (!pick) return { launched: false };
     if (pick === 'Start them first') {
       try {
-        await setup(shared, { announce: false });
+        if (!(await setup(shared, { announce: false }))) return { launched: false };
       } catch {
         return { launched: false };
       }
@@ -206,6 +255,17 @@ async function openDashboard(which) {
 }
 
 async function updateFreeLlmApi(shared) {
+  const ok = await vscode.window.showInformationMessage(
+    'Update FreeLLMAPI to its newest release?',
+    {
+      modal: true,
+      detail:
+        `Freeway downloads the newest FreeLLMAPI source release from github.com/${FLA_REPO}, installs its npm packages, ` +
+        `builds it and restarts on it. Freeway was tested with ${FLA_TESTED_TAG.replace(/^v/, '')}; newer releases have not been tested with it.`,
+    },
+    'Update',
+  );
+  if (ok !== 'Update') return;
   try {
     const r = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: 'Updating FreeLLMAPI…' },

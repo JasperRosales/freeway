@@ -29,6 +29,7 @@ function errorText(body) {
 /** Why a request got no response, in Node's words. */
 function why(err) {
   if (err && err.name === 'TimeoutError') return 'TimeoutError';
+  if (err && err.name === 'AbortError') return 'stopped';
   const cause = err && err.cause;
   if (cause && cause.code) return cause.code;
   return err && err.message ? err.message : String(err);
@@ -36,7 +37,7 @@ function why(err) {
 
 /**
  * @param {string} url
- * @param {{ method?: string, body?: any, headers?: Record<string, string>, bearer?: string, timeout?: number }} [opts]
+ * @param {{ method?: string, body?: any, headers?: Record<string, string>, bearer?: string, timeout?: number, signal?: AbortSignal }} [opts]
  * @returns {Promise<any>}
  */
 async function request(url, opts = {}) {
@@ -51,7 +52,9 @@ async function request(url, opts = {}) {
   }
   let res;
   try {
-    res = await fetch(url, { method, headers, body, signal: AbortSignal.timeout((opts.timeout || 20) * 1000) });
+    const timeout = AbortSignal.timeout((opts.timeout || 20) * 1000);
+    const signal = opts.signal ? AbortSignal.any([timeout, opts.signal]) : timeout;
+    res = await fetch(url, { method, headers, body, signal });
   } catch (err) {
     throw new HttpError(`${method} ${url} failed: ${why(err)}`, 0, null);
   }
